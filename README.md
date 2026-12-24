@@ -97,21 +97,7 @@ The application is a **FastAPI modular monolith** with a Next.js frontend. The f
 
 Materials do not become searchable simply because they were uploaded. Trainer-controlled approval, parsing, normalization, structure-aware chunking and indexing form a dedicated data pipeline.
 
-```mermaid
-flowchart LR
-    A["Upload course materials"] --> B["Trainer approval / relevance validation"]
-    B --> C["Parse & normalize to Markdown"]
-    C --> D["Preserve document structure"]
-    D --> E["Chunk by section, page or slide"]
-    E --> F["Gemini dense embeddings"]
-    E --> G["BM25 sparse vectors"]
-    F --> H[("Qdrant")]
-    G --> H
-    B --> I[("PostgreSQL document metadata")]
-    E --> I
-    H --> J["Update indexed / failed status"]
-    I --> J
-```
+![Document ingestion and indexing](docs/document-ingestion.png)
 
 - **Multi-format parsing:** PDF, DOCX, PPTX, XLSX, Markdown and plain text.
 - **Structure-aware chunking:** supports automatic structure detection and header-based splitting, followed by size-aware chunking. Page/slide markers and inherited section headings are retained where available.
@@ -126,26 +112,7 @@ flowchart LR
 
 Dense embeddings capture semantic similarity, while sparse BM25 retrieval captures exact terms (e.g. API names, formulas and technical vocabulary). When hybrid search and reranking are enabled, Qdrant combines them using native **Reciprocal Rank Fusion (RRF)**. Otherwise the service supports dense cosine retrieval.
 
-```mermaid
-flowchart TD
-    Q["Student question + class context"] --> AUTH["Verify class access & quota"]
-    AUTH --> SCOPE["Gemini class-scope gate / follow-up rewrite"]
-    SCOPE -->|Confidently off-topic| NO["Explain class scope"]
-    SCOPE -->|In-scope or uncertain| DENSE["Dense semantic retrieval"]
-    SCOPE -->|Hybrid enabled| SPARSE["BM25 sparse retrieval"]
-    DENSE --> RET["Class-filtered candidates"]
-    SPARSE --> RET
-    RET -->|Hybrid| RRF["Reciprocal Rank Fusion"]
-    RET -->|Dense-only, viable evidence| RANK["Cross Encoder reranking if enabled"]
-    RRF --> RANK
-    RET -->|Dense-only, weak cosine score| ROUTE["Evidence routing"]
-    RANK --> ROUTE
-    ROUTE -->|Usable documents| GEN["Generate with course context"]
-    ROUTE -->|Policy permits| WEB["Optional web evidence"]
-    ROUTE -->|No usable evidence| NOE["Insufficient-evidence response"]
-    WEB --> GEN
-    GEN --> SSE["SSE stream + citations + history"]
-```
+![Hybrid retrieval and answer routing](docs/hybrid-rag-routing.png)
 
 The flow is simplified; optional web consent, provider availability and fallback conditions are handled by the implementation.
 
@@ -203,17 +170,7 @@ See the [parameter sweep](https://github.com/208dongpha/course-qa-agent-be/blob/
 - **Provider configuration:** secrets are environment-managed; Gemini and optional search/email services are configured separately.
 - **Deployment:** the backend is containerized and deployed using AWS CodeBuild → ECR → ECS Fargate; the Next.js frontend is deployed on Vercel. The source repositories document deployment and configuration.
 
-```mermaid
-flowchart LR
-    G["Backend source"] --> CB["AWS CodeBuild"]
-    CB --> ECR["Amazon ECR"]
-    ECR --> ECS["AWS ECS Fargate"]
-    FE["Next.js frontend"] --> V["Vercel / learnhub.id.vn"]
-    V -->|HTTPS REST + SSE| ECS
-    ECS --> DB[("PostgreSQL")]
-    ECS --> VDB[("Qdrant")]
-    ECS --> GM["Gemini API"]
-```
+![Cloud deployment](docs/cloud-deployment.png)
 
 [Backend deployment documentation](https://github.com/208dongpha/course-qa-agent-be#production-deployment-aws-ecs-fargate) · [Frontend deployment documentation](https://github.com/208dongpha/course-qa-agent-fe#production-deployment-vercel)
 
